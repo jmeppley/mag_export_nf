@@ -171,6 +171,24 @@ process ANNOTATION_TABLE {
     """
 }
 
+process ENRICH_FAA_HEADERS {
+    tag { mag_id }
+    label 'small'
+    conda "${moduleDir}/envs/python.yml"
+
+    input:
+    tuple val(mag), path(faa), path(annotations)
+
+    output:
+    tuple val(mag), path("${mag_id}.faa")
+
+    script:
+    mag_id = faa.baseName
+    """
+    enrich_faa_headers.py ${faa} ${annotations} -o ${mag_id}.faa
+    """
+}
+
 process COPY_ANNOTATIONS {
     tag { meta.id }
     label 'small'
@@ -326,9 +344,16 @@ workflow {
         // per-gene summary table: [mag name, tsv]
         table_ch = ANNOTATION_TABLE(annots_ch.map { mag, faa, ffn, gff, ann -> [mag, gff, ann] })
 
+        annotated_ch = annots_ch.join(table_ch)
+        enriched_faa_ch = ENRICH_FAA_HEADERS(
+            annotated_ch.map { mag, faa, ffn, gff, ann, tsv -> [mag, faa, tsv] }
+        )
+
         per_table_ch = annot_members
-            .combine(annots_ch.join(table_ch), by: 0)
-            .map { mag, meta, faa, ffn, gff, ann, tsv -> [meta, [mag, faa, ffn, gff, ann, tsv]] }
+            .combine(annotated_ch.join(enriched_faa_ch), by: 0)
+            .map { mag, meta, faa, ffn, gff, ann, tsv, enriched_faa ->
+                [meta, [mag, enriched_faa, ffn, gff, ann, tsv]]
+            }
             .groupTuple()
             // fixed order, so the downstream tasks' cache keys don't depend on finish order
             .map { meta, recs -> [meta, recs.sort { it[0] }] }

@@ -99,7 +99,7 @@ dest/
 ├── annotations.tsv          # only if annotate: true; all MAGs' gene tables in one file
 └── annotation/              # only if annotate: true
     └── <mag>/
-        ├── <mag>.faa        # proteins (pyrodigal)
+        ├── <mag>.faa        # proteins with eggNOG-derived header tags
         ├── <mag>.ffn        # gene nucleotide sequences
         ├── <mag>.gff        # gene coordinates
         ├── <mag>.emapper.annotations
@@ -121,6 +121,11 @@ have empty annotation columns; eggNOG-mapper's `-` is written as empty):
 `dest/annotations.tsv` concatenates these tables for every MAG in that table's
 `dest`, with an extra leading `mag` column holding the MAG's fasta file name
 (e.g. `GCA_036338635.fa`, as listed in the input table). MAGs are sorted by name.
+
+Protein FASTA headers retain the original Pyrodigal header and append up to three
+informative tags: `function=` from `Description`, `name=` from `Preferred_name`,
+and `eggnog=` from the leftmost entry in `eggNOG_OGs`. Empty, `-`, and generic
+values such as `hypothetical protein` are omitted.
 
 ### Stopping and resuming
 
